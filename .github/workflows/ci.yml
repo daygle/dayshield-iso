@@ -1,0 +1,34 @@
+name: CI
+
+# Quick checks on every change, so a broken script is found before a release build.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Script checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Finds scripts by their first line, because not all of them end in .sh.
+      - name: Check shell scripts
+        run: |
+          set -euo pipefail
+          mapfile -t scripts < <(git grep -lE '^#!/(usr/)?bin/(env )?(ba)?sh')
+          echo "Checking ${#scripts[@]} scripts"
+          test "${#scripts[@]}" -gt 0
+          shellcheck --severity=error "${scripts[@]}"
+
+      - name: Check the Makefile
+        run: make --dry-run iso
